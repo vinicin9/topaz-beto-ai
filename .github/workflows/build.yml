@@ -17,6 +17,7 @@ jobs:
       - name: Localizar projeto
         run: |
           ls -la
+          rm -rf projeto
           mkdir -p projeto
           for z in *; do
             if [ -f "$z" ] && unzip -tq "$z" >/dev/null 2>&1; then
@@ -29,6 +30,7 @@ jobs:
             echo "ERRO: projeto Android não encontrado."
             exit 1
           fi
+          echo "Projeto: $S"
           echo "PROJ_DIR=$(dirname "$S")" >> "$GITHUB_ENV"
 
       - uses: actions/setup-java@v4
@@ -42,8 +44,33 @@ jobs:
 
       - name: Compilar APK
         run: |
+          set -o pipefail
           cd "$PROJ_DIR"
-          gradle assembleDebug --stacktrace
+          gradle assembleDebug --stacktrace --console=plain 2>&1 | tee "$GITHUB_WORKSPACE/build.log"
+
+      # Se a compilação falhar, mostra o erro exato no topo da página (aba "Summary")
+      - name: Mostrar erros de compilação
+        if: failure()
+        run: |
+          {
+            echo "## Erros de compilação (copie e envie)"
+            echo '```'
+            grep -E '^e: ' "$GITHUB_WORKSPACE/build.log" | sed 's#file://##' | head -60 || true
+            echo '```'
+            echo "## Resumo do Gradle"
+            echo '```'
+            grep -A6 'What went wrong' "$GITHUB_WORKSPACE/build.log" | head -30 || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "=== ERROS KOTLIN ==="
+          grep -E '^e: ' "$GITHUB_WORKSPACE/build.log" | head -60 || true
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: build-log
+          path: build.log
+          if-no-files-found: ignore
 
       - uses: actions/upload-artifact@v4
         with:
