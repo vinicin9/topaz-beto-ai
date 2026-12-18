@@ -16,15 +16,17 @@ jobs:
 
       - name: Localizar projeto
         run: |
-          echo "Arquivos no repositório:"
           ls -la
           mkdir -p projeto
-          for z in *.zip *.ZIP; do
-            if [ -f "$z" ]; then unzip -q -o "$z" -d projeto; fi
+          for z in *; do
+            if [ -f "$z" ] && unzip -tq "$z" >/dev/null 2>&1; then
+              echo "Descompactando $z"
+              unzip -q -o "$z" -d projeto
+            fi
           done
           S=$(find . -name settings.gradle.kts -not -path "./.git/*" | head -1)
           if [ -z "$S" ]; then
-            echo "ERRO: projeto Android não encontrado. Envie o TopazBetoAI.zip para a raiz do repositório."
+            echo "ERRO: projeto Android não encontrado."
             exit 1
           fi
           echo "PROJ_DIR=$(dirname "$S")" >> "$GITHUB_ENV"
