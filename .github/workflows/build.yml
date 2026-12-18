@@ -1,33 +1,55 @@
 name: Build APK
+
 on:
   workflow_dispatch:
   push:
     branches: [ main ]
+
 permissions:
   contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Descompactar projeto
-        run: unzip -q -o TopazBetoAI.zip -d projeto
+
+      - name: Localizar projeto
+        run: |
+          echo "Arquivos no repositório:"
+          ls -la
+          mkdir -p projeto
+          for z in *.zip *.ZIP; do
+            if [ -f "$z" ]; then unzip -q -o "$z" -d projeto; fi
+          done
+          S=$(find . -name settings.gradle.kts -not -path "./.git/*" | head -1)
+          if [ -z "$S" ]; then
+            echo "ERRO: projeto Android não encontrado. Envie o TopazBetoAI.zip para a raiz do repositório."
+            exit 1
+          fi
+          echo "PROJ_DIR=$(dirname "$S")" >> "$GITHUB_ENV"
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
+
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.7'
+
       - name: Compilar APK
-        working-directory: projeto/TopazBetoAI
-        run: gradle assembleDebug --stacktrace
+        run: |
+          cd "$PROJ_DIR"
+          gradle assembleDebug --stacktrace
+
       - uses: actions/upload-artifact@v4
         with:
           name: TopazBetoAI-apk
-          path: projeto/TopazBetoAI/app/build/outputs/apk/debug/app-debug.apk
+          path: ${{ env.PROJ_DIR }}/app/build/outputs/apk/debug/app-debug.apk
+
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: v1.0-build${{ github.run_number }}
           name: TOPAZ BETO AI 1.0 (build ${{ github.run_number }})
-          files: projeto/TopazBetoAI/app/build/outputs/apk/debug/app-debug.apk
+          files: ${{ env.PROJ_DIR }}/app/build/outputs/apk/debug/app-debug.apk
